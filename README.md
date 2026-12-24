@@ -1,6 +1,6 @@
 # Market Basket Analysis | Market Sepet Analizi
 
-R ile çevrimiçi alışveriş sepetlerinden ürün birlikteliklerini keşfeden ve çapraz satış önerileri oluşturan veri madenciliği çalışması.
+R ile alışveriş sepetlerindeki ürün birlikteliklerinin analizi.
 
 Bilecik Şeyh Edebali Üniversitesi, Yönetim Bilişim Sistemleri — Veri Madenciliği Dersi Projesi
 
@@ -16,7 +16,7 @@ Bilecik Şeyh Edebali Üniversitesi, Yönetim Bilişim Sistemleri — Veri Maden
 | french fries | 1.282 |
 | chocolate | 1.229 |
 
-Proje raporunda kaynak Market Basket Optimisation Dataset olarak belirtilmiştir. Orijinal veri ve rapor değiştirilmemiştir.
+Veri kaynağı (proje raporuna göre): Market Basket Optimisation Dataset.
 
 ## Yöntem
 
@@ -29,9 +29,9 @@ Proje raporunda kaynak Market Basket Optimisation Dataset olarak belirtilmiştir
 
 Birliktelik nedensellik, satın alma sırası veya promosyon etkisi anlamına gelmez. Nadir ürünler yüksek lifte sahip olabileceğinden destek ve sepet sayısı birlikte değerlendirilmelidir. Yerleşim ve çapraz satış önerileri gerçek mağaza verisiyle ayrıca test edilmelidir.
 
-## Doğrulanan bulgular
+## Bulgular
 
-Belirtilen eşiklerle 1.347 ham kural üretildi. Güven bazlı fazlalık elemesi sonrasında 1.225 kural kaldı. Kaynak veri üzerinden bağımsız hesaplamayla doğrulanan öne çıkan kurallar:
+Apriori ile 1.347 kural üretildi; eleme sonrasında 1.225 kural kaldı. Öne çıkan kurallar:
 
 | Öncül → Sonuç | Destek | Güven | Lift | Sepet |
 | --- | ---: | ---: | ---: | ---: |
@@ -43,7 +43,7 @@ Belirtilen eşiklerle 1.347 ham kural üretildi. Güven bazlı fazlalık elemesi
 
 ## Çalıştırma
 
-R 4.5.2 ve aşağıdaki paketlerle doğrulanabilir bir çalışma ortamı kullanın.
+R 4.5.2 ile test edildi. Gerekli paketler:
 
 ```r
 install.packages(c("arules", "visNetwork", "htmlwidgets"))
@@ -62,7 +62,7 @@ Farklı bir veri dosyası, çıktı konumu veya eşik için:
 Rscript kod/market_sepet_analizi_v2.R veri/sepet_verisi.csv outputs 0.003 0.2
 ```
 
-RStudio'da repo kök dizini çalışma dizini olarak seçildikten sonra `source("kod/market_sepet_analizi_v2.R"); run_analysis()` kullanılabilir.
+RStudio'da çalışma dizinini repo köküne ayarlayın ve `source("kod/market_sepet_analizi_v2.R"); run_analysis()` çalıştırın.
 
 ## Çıktılar
 
@@ -80,11 +80,11 @@ HTML dosyasını yanında oluşan bağımlılık klasörüyle birlikte açın. G
 
 ## Proje arşivi
 
-- `kod/market_sepet_analizi_v1.R`: orijinal deneysel script (arşiv, güncel çalışma giriş noktası değil).
-- `sonuclar/Final_Market_Kurallari.csv`: ilk analizden kaydedilen tarihî çıktı; yeni çalışma bunu değiştirmez.
+- `kod/market_sepet_analizi_v1.R`: ilk deneysel analiz; güncel çalışma için v2 kullanılır.
+- `sonuclar/Final_Market_Kurallari.csv`: ilk analizden kaydedilen sonuçlar.
 - `sunum/Proje_Raporu.pdf`, `sunum/Sunum_Slaytlari.pdf`: özgün ders raporu ve sunumu.
 
-Arşiv raporundaki kural sayıları ve k-NN sonucu önceki deneylere aittir. k-NN eğitim ve değerlendirme kodu repoda bulunmadığından bu sonuç yeni analizde doğrulanmış bir performans ölçümü değildir.
+Rapordaki kural sayıları önceki deneylere aittir. k-NN eğitim ve değerlendirme kodu bulunmadığından rapordaki doğruluk oranı doğrulanamamıştır.
 
 ## Kaynaklar
 
