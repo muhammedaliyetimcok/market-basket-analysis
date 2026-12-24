@@ -15,7 +15,7 @@ jobs:
           r-version: '4.5.2'
           use-public-rspm: true
       - name: Install packages
-        run: Rscript -e 'install.packages(c("arules", "arulesViz", "htmlwidgets"))'
+        run: Rscript -e 'install.packages(c("arules", "visNetwork", "htmlwidgets"))'
       - name: Run analysis
         run: Rscript kod/market_sepet_analizi_v2.R
       - name: Validate results

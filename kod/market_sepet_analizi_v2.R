@@ -87,13 +87,35 @@ write_charts <- function(frequency, rules, outdir) {
   if (!length(rules)) {
     writeLines("<!doctype html><meta charset='utf-8'><title>Rule network</title><p>No rules meet the thresholds.</p>", graph_path)
   } else {
-    if (!requireNamespace("arulesViz", quietly = TRUE) ||
-        !requireNamespace("htmlwidgets", quietly = TRUE)) {
-      stop("Install arulesViz and htmlwidgets to export the network.")
-    }
-    library(arulesViz)
-    set.seed(42)
-    widget <- plot(head(rules, 20L), method = "graph", engine = "htmlwidget")
+    top_rules <- head(rules, 20L)
+    left <- as(lhs(top_rules), "matrix")
+    right <- as(rhs(top_rules), "matrix")
+    q <- quality(top_rules)
+    products <- union(colnames(left)[colSums(left) > 0],
+                      colnames(right)[colSums(right) > 0])
+    product_ids <- setNames(paste0("product-", seq_along(products)), products)
+    rule_ids <- paste0("rule-", seq_len(length(top_rules)))
+    nodes <- rbind(
+      data.frame(id = unname(product_ids), label = products, group = "Product",
+                 title = products),
+      data.frame(id = rule_ids, label = paste("Rule", seq_along(rule_ids)), group = "Rule",
+                 title = sprintf("%s | Support: %.4f | Confidence: %.3f | Lift: %.2f",
+                                 labels(top_rules), q$support, q$confidence, q$lift))
+    )
+    edges <- do.call(rbind, lapply(seq_along(rule_ids), function(i) {
+      antecedent <- unname(product_ids[colnames(left)[left[i, ]]])
+      consequent <- unname(product_ids[colnames(right)[right[i, ]]])
+      data.frame(from = c(antecedent, rep(rule_ids[i], length(consequent))),
+                 to = c(rep(rule_ids[i], length(antecedent)), consequent),
+                 arrows = "to")
+    }))
+    nodes$title <- htmltools::htmlEscape(nodes$title, attribute = FALSE)
+    widget <- visNetwork::visNetwork(nodes, edges, height = "720px")
+    widget <- visNetwork::visGroups(widget, groupname = "Product", color = "#B6D8D7")
+    widget <- visNetwork::visGroups(widget, groupname = "Rule", color = "#1C5978",
+                                    font = list(color = "white"))
+    widget <- visNetwork::visOptions(widget, highlightNearest = TRUE, nodesIdSelection = TRUE)
+    widget <- visNetwork::visLayout(widget, randomSeed = 42)
     htmlwidgets::saveWidget(widget, graph_path, selfcontained = FALSE)
   }
 }

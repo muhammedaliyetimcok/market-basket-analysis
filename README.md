@@ -34,7 +34,7 @@ Birliktelik nedensellik, satın alma sırası veya promosyon etkisi anlamına ge
 R 4.5.2 ve aşağıdaki paketlerle doğrulanabilir bir çalışma ortamı kullanın.
 
 ```r
-install.packages(c("arules", "arulesViz", "htmlwidgets"))
+install.packages(c("arules", "visNetwork", "htmlwidgets"))
 ```
 
 Repo kök dizininden terminalde:
@@ -77,4 +77,5 @@ Arşiv raporundaki kural sayıları ve k-NN sonucu önceki deneylere aittir. k-N
 ## Kaynaklar
 
 - [arules](https://cran.r-project.org/package=arules)
-- [arulesViz](https://cran.r-project.org/package=arulesViz)
+- [visNetwork](https://cran.r-project.org/package=visNetwork)
+- [arulesViz](https://cran.r-project.org/package=arulesViz) (arşiv scriptinde)
