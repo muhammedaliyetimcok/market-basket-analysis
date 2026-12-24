@@ -1,0 +1,27 @@
+name: R basket analysis
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.2'
+          use-public-rspm: true
+      - name: Install packages
+        run: Rscript -e 'install.packages(c("arules", "arulesViz", "htmlwidgets"))'
+      - name: Run analysis
+        run: Rscript kod/market_sepet_analizi_v2.R
+      - name: Validate results
+        run: Rscript tests/test_analysis.R
+      - uses: actions/upload-artifact@v4
+        with:
+          name: basket-analysis
+          path: outputs/
+          if-no-files-found: error

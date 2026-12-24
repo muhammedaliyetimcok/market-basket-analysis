@@ -1,89 +1,80 @@
-# Market Sepet Analizi (Association Rule Mining)
+# Market Basket Analysis | Market Sepet Analizi
 
-**Çevrimiçi satın alma verilerinde birliktelik kuralı madenciliği uygulaması ve ürün yerleştirme önerileri**
+R ile çevrimiçi alışveriş sepetlerinden ürün birlikteliklerini keşfeden ve çapraz satış önerileri oluşturan veri madenciliği çalışması.
 
-Bilecik Şeyh Edebali Üniversitesi, İktisadi ve İdari Bilimler Fakültesi, Yönetim Bilişim Sistemleri — Veri Madenciliği Dersi Projesi
+Bilecik Şeyh Edebali Üniversitesi, Yönetim Bilişim Sistemleri — Veri Madenciliği Dersi Projesi
 
-## Proje Hakkında
+## Veri
 
-Bu proje, bir marketin satış verileri üzerinde **Apriori algoritması** kullanılarak birliktelik kuralı (association rule) madenciliği gerçekleştirir. Amaç, müşterilerin hangi ürünleri birlikte satın alma eğiliminde olduğunu tespit ederek çapraz satış (cross-sell), ürün yerleştirme ve promosyon stratejileri için öneriler geliştirmektir.
+`veri/sepet_verisi.csv`, başlık satırı bulunmayan sepet biçiminde 7.501 işlem ve 119 farklı ürün içerir. Boş ürün alanları işleme dahil edilmez; bir sepet içinde yinelenen ürünler bir kez sayılır. Bu veri miktar, fiyat, müşteri kimliği veya işlem tarihi içermez.
 
-Analiz sonucunda elde edilen kurallar destek (support), güven (confidence) ve lift değerlerine göre değerlendirilmiş; en güçlü ilişkilere sahip ürün çiftleri belirlenerek mağaza içi ürün yerleşimi için somut öneriler sunulmuştur.
+| En sık sepette bulunan ürün | Sepet adedi |
+| --- | ---: |
+| mineral water | 1.788 |
+| eggs | 1.348 |
+| spaghetti | 1.306 |
+| french fries | 1.282 |
+| chocolate | 1.229 |
 
-## Veri Seti
-
-- **Dosya:** `veri/sepet_verisi.csv`
-- **İçerik:** 7.501 alışveriş işlemi (sepet), 119 farklı ürün
-- **Format:** Her satır bir müşterinin sepetini temsil eder (basket/transaction formatı)
-- **Kaynak:** Market Basket Optimisation Dataset (açık kaynaklı, veri madenciliği çalışmalarında sıkça referans alınan bir veri setidir)
-
-En çok satılan ürünler: Maden Suyu (1788 işlem), Yumurta (1348), Spagetti (1306), Patates Kızartması (1282), Çikolata (1229).
+Proje raporunda kaynak Market Basket Optimisation Dataset olarak belirtilmiştir. Orijinal veri ve rapor değiştirilmemiştir.
 
 ## Yöntem
 
-1. **Veri Hazırlama:** R'da `arules` paketi ile veri, transaction (sepet) formatına dönüştürülmüş; tekrarlar temizlenmiştir.
-2. **Modelleme (Apriori Algoritması):**
-   - Destek (support): 0.003 – 0.01
-   - Güven (confidence): 0.10 – 0.25
-   - Minimum kural uzunluğu: 2
-3. **Kural Temizleme:** Gereksiz/kapsayıcı (redundant) kurallar `is.subset()` ile filtrelenmiştir.
-4. **Görselleştirme:** `arulesViz` paketi ile scatter plot, grouped matrix, network graph ve parallel coordinates grafikleri üretilmiştir.
+- Apriori, minimum destek %0,3, minimum güven %20 ve minimum kural uzunluğu 2.
+- Aynı sonuç ürününe sahip, daha kısa bir kuraldan daha yüksek güven sağlamayan kapsayıcı kurallar `arules::is.redundant()` ile elenir.
+- Kalan kurallar lift, ardından destek ve kural etiketi ile sıralanır.
+- **Destek:** birlikte görülme sıklığının bütün sepetlere oranı.
+- **Güven:** öncül ürünleri içeren sepetlerde sonuç ürününün görülme oranı.
+- **Lift:** güvenin, sonuç ürününün bütün sepetlerdeki görülme oranına bölümü. Lift > 1, gözlenen pozitif ilişkiyi gösterir.
 
-## Öne Çıkan Bulgular
+Birliktelik nedensellik, satın alma sırası veya promosyon etkisi anlamına gelmez. Nadir ürünler yüksek lifte sahip olabileceğinden destek ve sepet sayısı birlikte değerlendirilmelidir. Yerleşim ve çapraz satış önerileri gerçek mağaza verisiyle ayrıca test edilmelidir.
 
-| Kural | Lift |
-|---|---|
-| {Fromage Blanc} → {Honey} | 5.16 |
-| {Light Cream} → {Chicken} | 4.84 |
-| {Pasta} → {Escalope} | 4.70 |
-| {Tam Buğday Makarna} → {Zeytinyağı} | 4.12 |
-| {Donmuş Sebze, Çorba} → {Süt} (Güven: %50) | 3.86 |
-| {Karides, Domates} → {Donmuş Sebze} | 3.75 |
+## Çalıştırma
 
-Bu bulgulara dayanarak, örneğin peynir reyonunun yanına kahvaltılık bal standı veya makarna reyonunun yanına dondurulmuş deniz ürünleri/şnitzel için mini soğutucular yerleştirilmesi gibi somut mağaza içi öneriler geliştirilmiştir.
-
-Ayrıca k-NN algoritması ile sepet içeriğine göre en popüler ürünün (Maden Suyu) satın alınıp alınmayacağı %74,42 doğrulukla tahmin edilmiştir.
-
-## Repo Yapısı
-
-```
-market-sepet-analizi/
-├── veri/
-│   └── sepet_verisi.csv              # Ham işlem (transaction) verisi
-├── kod/
-│   ├── market_sepet_analizi_v1.R     # İlk analiz scripti
-│   └── market_sepet_analizi_v2.R     # Geliştirilmiş/temizlenmiş versiyon (kural temizleme dahil)
-├── sonuclar/
-│   └── Final_Market_Kurallari.csv    # Apriori algoritmasından elde edilen kurallar (744 kural)
-└── sunum/
-    ├── Proje_Raporu.pdf              # Detaylı proje raporu
-    └── Sunum_Slaytlari.pdf           # Sunum slaytları
-```
-
-## Nasıl Çalıştırılır
-
-Gerekli R paketleri:
+R 4.5.2 ve aşağıdaki paketlerle doğrulanabilir bir çalışma ortamı kullanın.
 
 ```r
-install.packages(c("arules", "arulesViz", "RColorBrewer"))
+install.packages(c("arules", "arulesViz", "htmlwidgets"))
 ```
 
-`kod/market_sepet_analizi_v2.R` dosyasını çalıştırın. Script çalıştığında bir dosya seçme penceresi açılır; `veri/sepet_verisi.csv` dosyasını seçmeniz yeterlidir. Script sırasıyla:
+Repo kök dizininden terminalde:
 
-1. Veriyi transaction formatında yükler,
-2. En çok satılan ürünleri görselleştirir,
-3. Apriori algoritmasıyla birliktelik kurallarını üretir,
-4. Kuralları temizleyip lift değerine göre sıralar,
-5. Sonuçları `Final_Market_Kurallari.csv` olarak dışa aktarır.
+```sh
+Rscript kod/market_sepet_analizi_v2.R
+Rscript tests/test_analysis.R
+```
 
-## Kullanılan Teknolojiler
+Farklı bir veri dosyası, çıktı konumu veya eşik için:
 
-- **R** programlama dili
-- `arules` — Apriori algoritması ve transaction veri yapıları
-- `arulesViz` — Kural görselleştirme (scatter plot, network graph, grouped matrix)
-- `RColorBrewer` — Grafik renklendirme
+```sh
+Rscript kod/market_sepet_analizi_v2.R veri/sepet_verisi.csv outputs 0.003 0.2
+```
 
-## Kaynakça
+RStudio'da repo kök dizini çalışma dizini olarak seçildikten sonra `source("kod/market_sepet_analizi_v2.R"); run_analysis()` kullanılabilir.
 
-- Veri Seti: Market Basket Optimisation Dataset
-- R Documentation: `arules` ve `arulesViz` paketleri
+## Çıktılar
+
+| Dosya | İçerik |
+| --- | --- |
+| `outputs/Final_Market_Kurallari.csv` | Sıralı kurallar, destek, güven, lift ve işlem sayısı |
+| `outputs/product-frequency.csv` | Ürünlerin sepet sayıları ve oranları |
+| `outputs/summary.csv` | Veri boyutları, eşikler, ham ve elenmiş kural sayıları |
+| `outputs/top-products.png` | En sık görülen 15 ürün |
+| `outputs/rules-scatter.png` | Destek ve güven dağılımı, lift renk ölçeği |
+| `outputs/rule-network.html` | En yüksek lift değerine sahip ilk 20 kuralın etkileşimli ağı |
+| `outputs/session-info.txt` | Kullanılan R ve paket sürümleri |
+
+HTML dosyasını yanında oluşan bağımlılık klasörüyle birlikte açın. Güncel analiz çıktıları [GitHub Actions](https://github.com/muhammedaliyetimcok/market-basket-analysis/actions) üzerinden indirilebilir. Test scripti her kuralın destek, güven, lift ve sepet sayısını kaynak işlem matrisinden bağımsız olarak yeniden hesaplar; veri temizleme ve dosya çıktıları da kontrol edilir.
+
+## Proje arşivi
+
+- `kod/market_sepet_analizi_v1.R`: orijinal deneysel script (arşiv, güncel çalışma giriş noktası değil).
+- `sonuclar/Final_Market_Kurallari.csv`: ilk analizden kaydedilen tarihî çıktı; yeni çalışma bunu değiştirmez.
+- `sunum/Proje_Raporu.pdf`, `sunum/Sunum_Slaytlari.pdf`: özgün ders raporu ve sunumu.
+
+Arşiv raporundaki kural sayıları ve k-NN sonucu önceki deneylere aittir. k-NN eğitim ve değerlendirme kodu repoda bulunmadığından bu sonuç yeni analizde doğrulanmış bir performans ölçümü değildir.
+
+## Kaynaklar
+
+- [arules](https://cran.r-project.org/package=arules)
+- [arulesViz](https://cran.r-project.org/package=arulesViz)

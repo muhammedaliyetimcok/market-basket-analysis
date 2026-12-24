@@ -1,88 +1,139 @@
-# Kutuphaneleri yukluyoruz
-if(!require(arules)) install.packages("arules")
-if(!require(arulesViz)) install.packages("arulesViz")
-if(!require(RColorBrewer)) install.packages("RColorBrewer") # Renkler icin
-
 library(arules)
-library(arulesViz)
-library(RColorBrewer)
 
-# veri setini cagiriyoruz
-print("Lutfen 'Market_Basket_Optimisation.csv' dosyasini seciniz...")
+read_baskets <- function(path) {
+  if (!file.exists(path)) stop("Basket file not found: ", path)
+  fields <- count.fields(path, sep = ",", quote = '"', comment.char = "")
+  if (!length(fields) || anyNA(fields) || max(fields) < 1L) {
+    stop("Expected a non-empty basket CSV without a header.")
+  }
+  data <- read.table(
+    path, header = FALSE, sep = ",", quote = '"', comment.char = "",
+    fill = TRUE, col.names = paste0("item", seq_len(max(fields))),
+    colClasses = "character", na.strings = "", check.names = FALSE
+  )
+  baskets <- lapply(seq_len(nrow(data)), function(i) {
+    items <- trimws(unlist(data[i, ], use.names = FALSE))
+    unique(items[!is.na(items) & nzchar(items)])
+  })
+  if (!length(baskets) || any(lengths(baskets) == 0L)) {
+    stop("Every non-blank row must contain at least one product.")
+  }
+  as(baskets, "transactions")
+}
 
-sepet_verisi <- read.transactions(
-  file.choose(),
-  format = "basket",      # Satir bazli veri oldugunu belirtiyoruz
-  sep = ",", 
-  rm.duplicates = TRUE,   # Ayni urunden 2 tane varsa birini siler
-  quote = "",             # ONEMLI: Hata almamak icin tirnaklari yok sayar
-  skip = 0
-)
+mine_baskets <- function(baskets, support = 0.003, confidence = 0.2) {
+  if (length(support) != 1L || is.na(support) || !is.finite(support) ||
+      support <= 0 || support > 1 ||
+      length(confidence) != 1L || is.na(confidence) || !is.finite(confidence) ||
+      confidence <= 0 || confidence > 1) {
+    stop("Support and confidence must be numbers between 0 (exclusive) and 1.")
+  }
+  raw <- apriori(
+    baskets,
+    parameter = list(supp = support, conf = confidence, minlen = 2L, target = "rules"),
+    control = list(verbose = FALSE)
+  )
+  rules <- raw
+  if (length(raw)) {
+    rules <- raw[!is.redundant(raw, measure = "confidence")]
+    q <- quality(rules)
+    rules <- rules[order(-q$lift, -q$support, labels(rules))]
+  }
+  list(raw = raw, rules = rules)
+}
 
-# Veri seti hakkinda bilgi sahibi oluyoruz
-print("--- Veri Seti Ozeti ---")
-summary(sepet_verisi)
+rules_table <- function(rules) {
+  if (!length(rules)) {
+    return(data.frame(rules = character(), support = numeric(), confidence = numeric(),
+                      coverage = numeric(), lift = numeric(), count = integer()))
+  }
+  as(rules, "data.frame")
+}
 
-# Verileri gorsellestiriyoruz
-itemFrequencyPlot(sepet_verisi, 
-                  topN = 15, 
-                  type = "absolute", 
-                  col = brewer.pal(8, "Pastel2"), # Daha profesyonel renkler
-                  main = "En Cok Satilan 15 Urun", 
-                  xlab = "Urunler", 
-                  ylab = "Islem Sayisi")
+write_png <- function(path, draw) {
+  png(path, width = 1400, height = 900, res = 130)
+  on.exit(dev.off(), add = TRUE)
+  draw()
+}
 
-# Modelleme asamasina giris
-print("--- Kurallar Hesaplaniyor ---")
+write_charts <- function(frequency, rules, outdir) {
+  top <- head(frequency, 15L)
+  write_png(file.path(outdir, "top-products.png"), function() {
+    par(mar = c(5, 12, 4, 2))
+    barplot(rev(top), horiz = TRUE, las = 1, col = "#277D82", border = NA,
+            main = "En çok sepette bulunan ürünler", xlab = "Sepet sayısı")
+  })
 
-# Parametreleri duzenliyoruz
-kurallar <- apriori(sepet_verisi, 
-                    parameter = list(supp = 0.003, conf = 0.2, minlen = 2))
+  write_png(file.path(outdir, "rules-scatter.png"), function() {
+    q <- quality(rules)
+    if (!length(rules)) {
+      plot.new()
+      title("Eşikleri karşılayan kural bulunamadı")
+      return(invisible(NULL))
+    }
+    palette <- colorRampPalette(c("#B6D8D7", "#1C5978"))(100L)
+    color_index <- if (diff(range(q$lift)) == 0) {
+      rep(50L, nrow(q))
+    } else {
+      1L + floor(99 * (q$lift - min(q$lift)) / diff(range(q$lift)))
+    }
+    plot(q$support, q$confidence, pch = 19, col = palette[color_index],
+         main = "Birliktelik kurallarının dağılımı", xlab = "Destek", ylab = "Güven")
+    legend("bottomright", legend = c("Düşük lift", "Yüksek lift"),
+           pch = 19, col = palette[c(1, 100)], bty = "n")
+  })
 
-print(paste("Ham Kural Sayisi:", length(kurallar)))
+  graph_path <- file.path(outdir, "rule-network.html")
+  if (!length(rules)) {
+    writeLines("<!doctype html><meta charset='utf-8'><title>Rule network</title><p>No rules meet the thresholds.</p>", graph_path)
+  } else {
+    if (!requireNamespace("arulesViz", quietly = TRUE) ||
+        !requireNamespace("htmlwidgets", quietly = TRUE)) {
+      stop("Install arulesViz and htmlwidgets to export the network.")
+    }
+    library(arulesViz)
+    set.seed(42)
+    widget <- plot(head(rules, 20L), method = "graph", engine = "htmlwidget")
+    htmlwidgets::saveWidget(widget, graph_path, selfcontained = FALSE)
+  }
+}
 
-# Gereksiz kurallari temizliyoruz
-print("--- Gereksiz Kurallar Temizleniyor ---")
+run_analysis <- function(path = "veri/sepet_verisi.csv", outdir = "outputs",
+                         support = 0.003, confidence = 0.2) {
+  baskets <- read_baskets(path)
+  frequency <- sort(itemFrequency(baskets, type = "absolute"), decreasing = TRUE)
+  result <- mine_baskets(baskets, support, confidence)
+  dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
+  write.csv(
+    data.frame(product = names(frequency), baskets = unname(frequency),
+               proportion = unname(frequency) / length(baskets)),
+    file.path(outdir, "product-frequency.csv"), row.names = FALSE
+  )
+  write.csv(rules_table(result$rules), file.path(outdir, "Final_Market_Kurallari.csv"),
+            row.names = FALSE)
+  write.csv(
+    data.frame(baskets = length(baskets), products = length(frequency),
+               min_support = support, min_confidence = confidence,
+               raw_rules = length(result$raw), retained_rules = length(result$rules)),
+    file.path(outdir, "summary.csv"), row.names = FALSE
+  )
+  write_charts(frequency, result$rules, outdir)
+  capture.output(sessionInfo(), file = file.path(outdir, "session-info.txt"))
+  cat(sprintf("Baskets: %d | Products: %d | Rules: %d -> %d\n",
+              length(baskets), length(frequency), length(result$raw), length(result$rules)))
+  if (length(result$rules)) inspect(head(result$rules, 10L))
+  invisible(result)
+}
 
-# Kurallari guvene gore siraliyoruz
-kurallar_sirali <- sort(kurallar, by = "confidence", decreasing = TRUE)
-
-# Tekrar eden alt kume kurallarini buluyoruz
-subset_matrix <- is.subset(kurallar_sirali, kurallar_sirali)
-subset_matrix[lower.tri(subset_matrix, diag = TRUE)] <- FALSE # NA hatasini onler
-redundant <- colSums(subset_matrix) >= 1
-
-# Temizlenmis kurallari olusturuyoruz
-kurallar_temiz <- kurallar_sirali[!redundant]
-
-print(paste("Temizlenmis Kural Sayisi:", length(kurallar_temiz)))
-
-# Lift'e gore en guclu kurallar?? belirliyoruz
-en_iyi_kurallar <- sort(kurallar_temiz, by = "lift", decreasing = TRUE)
-
-print("--- En Guclu 10 Kural ---")
-inspect(head(en_iyi_kurallar, 10))
-
-# 7. Gorselleri daha duzenli hale getiriyoruz
-
-# Scatter Plot
-plot(kurallar_temiz, 
-     method = "scatterplot", 
-     measure = c("support", "confidence"), 
-     shading = "lift",
-     jitter = 0) # Titresimi kapattik
-
-# Network Graph
-plot(head(en_iyi_kurallar, 20), 
-     method = "graph", 
-     engine = "htmlwidget")
-
-# Sonuclari kaydediyoruz
-write(kurallar_temiz, 
-      file = "Final_Market_Kurallari.csv", 
-      sep = ",", 
-      quote = TRUE, 
-      row.names = FALSE)
-
-
-
+if (sys.nframe() == 0L) {
+  args <- commandArgs(trailingOnly = TRUE)
+  if (length(args) > 4L) {
+    stop("Usage: Rscript kod/market_sepet_analizi_v2.R [basket.csv] [outdir] [support] [confidence]")
+  }
+  run_analysis(
+    path = if (length(args) >= 1L) args[[1L]] else "veri/sepet_verisi.csv",
+    outdir = if (length(args) >= 2L) args[[2L]] else "outputs",
+    support = if (length(args) >= 3L) as.numeric(args[[3L]]) else 0.003,
+    confidence = if (length(args) >= 4L) as.numeric(args[[4L]]) else 0.2
+  )
+}
