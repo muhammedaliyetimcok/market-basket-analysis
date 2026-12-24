@@ -29,6 +29,18 @@ Proje raporunda kaynak Market Basket Optimisation Dataset olarak belirtilmiştir
 
 Birliktelik nedensellik, satın alma sırası veya promosyon etkisi anlamına gelmez. Nadir ürünler yüksek lifte sahip olabileceğinden destek ve sepet sayısı birlikte değerlendirilmelidir. Yerleşim ve çapraz satış önerileri gerçek mağaza verisiyle ayrıca test edilmelidir.
 
+## Doğrulanan bulgular
+
+Belirtilen eşiklerle 1.347 ham kural üretildi. Güven bazlı fazlalık elemesi sonrasında 1.225 kural kaldı. Kaynak veri üzerinden bağımsız hesaplamayla doğrulanan öne çıkan kurallar:
+
+| Öncül → Sonuç | Destek | Güven | Lift | Sepet |
+| --- | ---: | ---: | ---: | ---: |
+| mineral water, whole wheat pasta → olive oil | %0,39 | %40,28 | 6,12 | 29 |
+| frozen vegetables, milk, mineral water → soup | %0,31 | %27,71 | 5,48 | 23 |
+| fromage blanc → honey | %0,33 | %24,51 | 5,16 | 25 |
+
+Örneğin tam buğday makarna ve maden suyu içeren sepetlerde zeytinyağı görülme olasılığı, bu veri setindeki genel zeytinyağı oranının yaklaşık 6,12 katıdır. Ancak ilişki yalnızca 29 sepette gözlendiği için mağaza yerleşimi kararından önce daha geniş veride sınanmalıdır.
+
 ## Çalıştırma
 
 R 4.5.2 ve aşağıdaki paketlerle doğrulanabilir bir çalışma ortamı kullanın.
